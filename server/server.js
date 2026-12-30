@@ -10,6 +10,8 @@ const PORT = Number(process.env.PORT) || 3000;
 const DIR = path.join(process.env.DATA_DIR || path.join(__dirname, 'data'), 'users');
 const ORIGINS = (process.env.ORIGINS || 'https://dimonchikk.github.io').split(',');
 const MAX_BODY = 600 * 1024, MAX_USERS = 5000, SESSION_MS = 180 * 864e5, MAX_SESSIONS = 3;
+// Ліміти на одну мережу: цілий клас може сидіти за однією адресою. Пароль від перебору захищає окремий ліміт на акаунт.
+const REG_PER_NET = 60, LOGIN_PER_NET = 150, LOGIN_PER_USER = 10;
 fs.mkdirSync(DIR, { recursive: true });
 let userCount = fs.readdirSync(DIR).filter(f => f.endsWith('.json')).length;
 
@@ -94,7 +96,7 @@ const DUMMY = crypto.randomBytes(16).toString('hex');
 const routes = {
   async '/register'(req) {
     const c = creds(await body(req)), ip = ipOf(req);
-    limit('reg:' + ip, 10, 36e5); limit('reg', 200, 36e5);
+    limit('reg:' + ip, REG_PER_NET, 36e5); limit('reg', 300, 36e5);
     if (await load(c.id)) throw fail(409, 'name_taken');
     const salt = crypto.randomBytes(16).toString('hex'), pw = await hash(c.password, salt);
     return lock(c.id, async () => {
@@ -107,7 +109,7 @@ const routes = {
   },
   async '/login'(req) {
     const c = creds(await body(req));
-    limit('in:' + ipOf(req), 30, 9e5); limit('in:' + c.id, 10, 9e5);
+    limit('in:' + ipOf(req), LOGIN_PER_NET, 9e5); limit('in:' + c.id, LOGIN_PER_USER, 9e5);
     const u = await load(c.id), got = await hash(c.password, u ? u.salt : DUMMY);
     if (!u || !same(got, u.pw)) throw fail(403, 'wrong');
     return lock(c.id, async () => {
@@ -153,11 +155,11 @@ const server = http.createServer(async (req, res) => {
   try {
     const p = new URL(req.url, 'http://x').pathname.replace(/^\/api\/pdr(?=\/)/, '');
     if (req.method === 'OPTIONS') return send(204);
-    if (p === '/health') return send(200, { ok: true });
+    if (p === '/health') return send(200, { ok: true, net: ipOf(req) !== 'local' }); // net: чи бачить сервер адреси відвідувачів
     const fn = Object.prototype.hasOwnProperty.call(routes, p) && routes[p];
     if (!fn) return send(404, { error: 'not_found' });
     if (req.method !== 'POST') return send(405, { error: 'method' });
-    limit('all:' + ipOf(req), 600, 6e4);
+    limit('all:' + ipOf(req), 3000, 6e4);
     send(200, await fn(req));
   } catch (e) {
     if (typeof e.code === 'number') { if (e.code === 413) head.Connection = 'close'; return send(e.code, { error: e.message }); }
