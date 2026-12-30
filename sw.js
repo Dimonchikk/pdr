@@ -1,6 +1,6 @@
 // Робота без інтернету. Сам сайт зберігається під час першого відкриття; малюнки — коли їх бачиш або кнопкою в кабінеті.
 // Після зміни файлів збільш число тут і ?v= в index.html.
-const V = '6', SHELL = 'pdr-' + V, IMG = 'pdr-img-1';
+const V = '7', SHELL = 'pdr-' + V, IMG = 'pdr-img-1';
 const FILES = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'].concat(['style.css', 'data/questions.js', 'data/signs.js', 'data/rules.js', 'lessons.js', 'core.js', 'sync.js', 'art.js', 'account.js', 'app.js'].map(f => f + '?v=' + V));
 self.addEventListener('install', ev => ev.waitUntil(caches.open(SHELL).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', ev => ev.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('pdr-') && k !== SHELL && k !== IMG).map(k => caches.delete(k)))).then(() => self.clients.claim())));
