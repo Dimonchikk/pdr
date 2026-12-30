@@ -11,4 +11,11 @@ var PDR={
   P.forEach(function(p,k){n=Math.max(n,Math.ceil(p.length/PDR.need[k]))});var out=[];
   for(var t=0;t<n;t++){var one=[];P.forEach(function(p,k){for(var j=0;j<PDR.need[k];j++)one.push(p[(t*PDR.need[k]+j)%p.length])});out.push(one)}return out}
 };
+// 100 питань, де легко помилитися. Оцінка за формою питання: схожі між собою відповіді, числа, винятки, багато варіантів.
+PDR.hard=function(Q,cat){
+ var words=function(s){return s.toLowerCase().match(/[\p{L}\p{N}]+/gu)||[]};
+ var close=function(a,b){var A=new Set(words(a)),B=new Set(words(b)),n=0;A.forEach(function(w){if(B.has(w))n++});return n/(A.size+B.size-n||1)};
+ return [].concat.apply([],PDR.pools(Q,cat)).map(function(i){var q=Q[i],best=0;q.o.forEach(function(o,k){if(k!==q.a)best=Math.max(best,close(o,q.o[q.a]))});
+  var p=best*3+(q.o.length>3?0.6:0)+(q.o.length>4?0.4:0);if(q.o.filter(function(o){return/\d/.test(o)}).length>1)p+=0.8;if(/крім|не дозволя|заборон|помил|поруш|неправильн/i.test(q.q))p+=0.8;p+=Math.min(1,words(q.o.join(' ')).length/90);if((q.m||[]).length)p+=0.3;return[i,p]
+ }).sort(function(a,b){return b[1]-a[1]||a[0]-b[0]}).slice(0,100).map(function(x){return x[0]})};
 if(typeof module!=='undefined')module.exports=PDR;

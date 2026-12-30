@@ -2,7 +2,7 @@
 // app: {st, save, e, top, topicOf, lessons, total, view, refresh, title}
 function PDRAccount(app){
  var API=location.hostname==='localhost'?'http://localhost:8766':'https://redmi-files.tail524785.ts.net:8443/api/pdr';
- var st=app.st,e=app.e,me=null,timer=0,busy=null,again=false,state='',FIELDS=['bad','fx','done','tk','ls','hist'];
+ var st=app.st,e=app.e,me=null,timer=0,busy=null,again=false,state='',FIELDS=['bad','fx','done','tk','ls','sv','us','hist'];
  var get=function(k){try{return localStorage.getItem(k)}catch(x){return null}},put=function(k,v){try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(x){}};
  try{me=JSON.parse(get('pdr1u'))}catch(x){}
  var MSG={wrong:'Неправильне ім’я або пароль.',name_taken:'Таке ім’я вже зайняте. Обери інше або увійди.',bad_name:'Ім’я: від 3 до 24 літер, цифр або знаків _ . - без пробілів.',bad_password:'Пароль має бути не коротший за 8 символів.',too_many:'Забагато спроб. Спробуй за 15 хвилин.',full:'Нових учнів поки не приймаємо: вільні місця закінчилися.',signed_out:'Вхід більше не дійсний. Увійди ще раз.',net:'Немає зв’язку із сервером. Перевір інтернет і спробуй ще раз. Без входу сайт працює як завжди.'};
@@ -38,8 +38,8 @@ function PDRAccount(app){
   status();var er=document.getElementById('er'),off=function(){me=null;put('pdr1u',null);put('pdr1o',null);wipe();state='';chip();location.hash='#home'};
   document.getElementById('lo').onclick=function(ev){var b=ev.currentTarget,t=me.t;b.disabled=true;er.textContent='';(busy||Promise.resolve()).catch(function(){}).then(function(){again=false;return sync()}).then(function(){call('/logout',{},t).catch(function(){});off()},function(x){if(!me){app.refresh();return}er.textContent='Не вийшло зберегти результати перед виходом, тому вихід скасовано. '+text(x);b.disabled=false})};
   document.getElementById('fm').onsubmit=function(ev){ev.preventDefault();er.textContent='';call('/delete',{password:document.getElementById('pw').value},me.t).then(off,function(x){er.textContent=x.code==='wrong'?'Неправильний пароль. Акаунт не видалено.':text(x)})}}
- var KN={exam:'Іспит',ticket:'Білет',topic:'Тема',lesson:'Урок',mistakes:'Помилки',marathon:'Марафон'};
- function name(h){return h.k==='ticket'?'Білет '+h.x.slice(1)+', кат. '+h.x.charAt(0):h.k==='exam'?'Іспит, кат. '+h.c:h.k==='topic'?(app.top[h.x]||app.top[app.topicOf(h.x)]||{t:'Тема '+h.x}).t:h.k==='lesson'?'Урок: '+((app.lessons.find(function(l){return l.id===h.x})||{}).t||h.x):KN[h.k]}
+ var KN={exam:'Іспит',ticket:'Білет',topic:'Тема',lesson:'Урок',mistakes:'Помилки',marathon:'Марафон','new':'Нові для тебе',hard:'Складні питання',saved:'Збережені питання'};
+ function name(h){return h.k==='learn'?'Білет '+h.x.slice(1)+' без часу, кат. '+h.x.charAt(0):h.k==='ticket'?'Білет '+h.x.slice(1)+', кат. '+h.x.charAt(0):h.k==='exam'?'Іспит, кат. '+h.c:h.k==='topic'?(app.top[h.x]||app.top[app.topicOf(h.x)]||{t:'Тема '+h.x}).t:h.k==='lesson'?'Урок: '+((app.lessons.find(function(l){return l.id===h.x})||{}).t||h.x):KN[h.k]}
  function when(t){return new Date(t).toLocaleString('uk',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}
  function dur(s){return s<60?s+' с':s<3600?Math.floor(s/60)+' хв':(s/3600).toFixed(1).replace('.',',')+' год'}
  function sum(){var r={n:0,ok:0,s:0,ex:0,pass:0,sec:{}};st.hist.forEach(function(h){r.n+=h.n;r.ok+=h.ok;r.s+=h.s;if(h.k==='exam'||h.k==='ticket'){r.ex++;if(h.n-h.ok<3)r.pass++}Object.keys(h.r).forEach(function(s){var k=app.topicOf(s),a=r.sec[k]=r.sec[k]||[0,0];a[0]+=h.r[s][0];a[1]+=h.r[s][1]})});return r}
@@ -58,4 +58,4 @@ function PDRAccount(app){
   var tip=document.getElementById('tip');if(tip){var show=function(i){var h=L[i];tip.innerHTML='<b>'+h.ok+' з '+h.n+(h.n-h.ok<3?', складено':', не складено')+'</b> '+e(name(h))+', '+when(h.t);app.view.querySelectorAll('.bars button').forEach(function(b,k){b.classList.toggle('on',k===i)})};
    app.view.querySelectorAll('.bars button').forEach(function(b,i){b.onmouseenter=b.onfocus=b.onclick=function(){show(i)}});show(L.length-1)}}
  chip();
- return{login:login,stats:stats,tiles:tiles,invite:invite,sync:sync,later:later,name:function(){return me&&me.n}}}
+ return{sum:sum,login:login,stats:stats,tiles:tiles,invite:invite,sync:sync,later:later,name:function(){return me&&me.n}}}
