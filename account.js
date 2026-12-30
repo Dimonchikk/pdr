@@ -16,8 +16,8 @@ function PDRAccount(app){
  // Відправити прогрес і забрати те, що назбиралося на інших пристроях
  function sync(){
   clearTimeout(timer);if(!me)return Promise.resolve();if(busy){again=true;return busy}
-  var who=me,s={cat:st.cu?st.cat:''};FIELDS.forEach(function(k){s[k]=st[k]});state='Зберігаю…';status();
-  busy=call('/sync',{state:s},who.t).then(function(r){if(me!==who)return;take(PDRSync.merge(st,r.state));if(!st.cu&&r.state.cat){st.cat=r.state.cat;st.cu=1}app.save(true);state='Збережено в акаунті о '+new Date().toLocaleTimeString('uk',{hour:'2-digit',minute:'2-digit'})},
+  var who=me,s={cat:'B'};FIELDS.forEach(function(k){s[k]=st[k]});state='Зберігаю…';status();
+  busy=call('/sync',{state:s},who.t).then(function(r){if(me!==who)return;take(PDRSync.merge(st,r.state));app.save(true);state='Збережено в акаунті о '+new Date().toLocaleTimeString('uk',{hour:'2-digit',minute:'2-digit'})},
    function(x){if(x.code==='signed_out'&&me===who){me=null;put('pdr1u',null);chip()}state='Не вдалося зберегти в акаунті. '+text(x);throw x}).finally(function(){busy=null;status();if(again){again=false;later(500)}});
   return busy}
  function later(ms){if(!me)return;clearTimeout(timer);timer=setTimeout(function(){sync().catch(function(){})},ms||5000)}
@@ -29,7 +29,7 @@ function PDRAccount(app){
    if(!/^[\p{L}\p{N}_.\-]{3,24}$/u.test(n.normalize('NFC'))){er.textContent=MSG.bad_name;return}
    b.disabled=true;er.textContent='';
    call(reg?'/register':'/login',{name:n,password:p}).then(function(r){
-    var o=get('pdr1o');if(o&&o!==r.name){wipe();st.cu=0;st.cat='B'} // прогрес іншого учня не змішуємо
+    var o=get('pdr1o');if(o&&o!==r.name){wipe()} // прогрес іншого учня не змішуємо
     me={n:r.name,t:r.token};put('pdr1u',JSON.stringify(me));put('pdr1o',r.name);chip();
     return sync().catch(function(){}).then(function(){if(/^#login/.test(location.hash))location.hash='#stats'})
    },function(x){er.textContent=text(x);b.disabled=false})}}
@@ -40,11 +40,13 @@ function PDRAccount(app){
   document.getElementById('fm').onsubmit=function(ev){ev.preventDefault();er.textContent='';call('/delete',{password:document.getElementById('pw').value},me.t).then(off,function(x){er.textContent=x.code==='wrong'?'Неправильний пароль. Акаунт не видалено.':text(x)})}}
  var KN={exam:'Іспит',ticket:'Білет',topic:'Тема',lesson:'Урок',mistakes:'Помилки',marathon:'Марафон','new':'Нові для тебе',hard:'Складні питання',saved:'Збережені питання'};
  function tname(k){return/^\d/.test(k)?k+'. '+app.top[k].t:app.top[k].t}
- function name(h){return h.k==='learn'?'Білет '+h.x.slice(1)+' без часу, кат. '+h.x.charAt(0):h.k==='ticket'?'Білет '+h.x.slice(1)+', кат. '+h.x.charAt(0):h.k==='exam'?'Іспит, кат. '+h.c:h.k==='topic'?tname(app.top[h.x]?h.x:app.topicOf(h.x)):h.k==='lesson'?'Урок: '+((app.lessons.find(function(l){return l.id===h.x})||{}).t||h.x):KN[h.k]}
+ // Спроби інших категорій зі старої версії сайту лишаються в акаунті, але тут не показуємо
+ function mine(){return st.hist.filter(function(h){return h.k==='exam'?h.c==='B':h.k==='ticket'||h.k==='learn'?h.x.charAt(0)==='B':h.k==='topic'?app.top[h.x]||app.top[app.topicOf(h.x)]:h.k==='lesson'?app.lessons.some(function(l){return l.id===h.x}):true})}
+ function name(h){return h.k==='learn'?'Білет '+h.x.slice(1)+' без часу':h.k==='ticket'?'Білет '+h.x.slice(1):h.k==='exam'?'Іспит':h.k==='topic'?tname(app.top[h.x]?h.x:app.topicOf(h.x)):h.k==='lesson'?'Урок: '+((app.lessons.find(function(l){return l.id===h.x})||{}).t||h.x):KN[h.k]}
  function when(t){return new Date(t).toLocaleString('uk',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}
  function dur(s){return s<60?s+' с':s<3600?Math.floor(s/60)+' хв':(s/3600).toFixed(1).replace('.',',')+' год'}
- function sum(){var r={n:0,ok:0,s:0,ex:0,pass:0,sec:{}};st.hist.forEach(function(h){r.n+=h.n;r.ok+=h.ok;r.s+=h.s;if(h.k==='exam'||h.k==='ticket'){r.ex++;if(h.n-h.ok<3)r.pass++}Object.keys(h.r).forEach(function(s){var k=app.topicOf(s),a=r.sec[k]=r.sec[k]||[0,0];a[0]+=h.r[s][0];a[1]+=h.r[s][1]})});var D={},d=new Date(),k=function(x){return x.getFullYear()+'-'+x.getMonth()+'-'+x.getDate()};st.hist.forEach(function(h){D[k(new Date(h.t))]=1});r.days=0;if(!D[k(d)])d.setDate(d.getDate()-1);while(D[k(d)]){r.days++;d.setDate(d.getDate()-1)}return r}
- function tiles(){var r=sum();return'<div class="nums c"><div><b>'+Object.keys(st.done).length+'</b>з '+app.total+' питань знаєш</div><div><b>'+(r.ex?r.pass+' з '+r.ex:'0')+'</b>іспитів і білетів складено</div><div><b>'+(r.n?Math.round(r.ok/r.n*100)+'%':'0%')+'</b>правильних відповідей</div><div><b>'+r.days+'</b>'+app.num(r.days,'день','дні','днів')+' поспіль</div><div><b>'+dur(r.s)+'</b>за тестами</div></div>'}
+ function sum(){var r={n:0,ok:0,s:0,ex:0,pass:0,sec:{}};mine().forEach(function(h){r.n+=h.n;r.ok+=h.ok;r.s+=h.s;if(h.k==='exam'||h.k==='ticket'){r.ex++;if(h.n-h.ok<3)r.pass++}Object.keys(h.r).forEach(function(s){var k=app.topicOf(s),a=r.sec[k]=r.sec[k]||[0,0];a[0]+=h.r[s][0];a[1]+=h.r[s][1]})});var D={},d=new Date(),k=function(x){return x.getFullYear()+'-'+x.getMonth()+'-'+x.getDate()};st.hist.forEach(function(h){D[k(new Date(h.t))]=1});r.days=0;if(!D[k(d)])d.setDate(d.getDate()-1);while(D[k(d)]){r.days++;d.setDate(d.getDate()-1)}return r}
+ function tiles(){var r=sum();return'<div class="nums c"><div><b>'+app.cnt(st.done)+'</b>з '+app.total+' питань знаєш</div><div><b>'+(r.ex?r.pass+' з '+r.ex:'0')+'</b>іспитів і білетів складено</div><div><b>'+(r.n?Math.round(r.ok/r.n*100)+'%':'0%')+'</b>правильних відповідей</div><div><b>'+r.days+'</b>'+app.num(r.days,'день','дні','днів')+' поспіль</div><div><b>'+dur(r.s)+'</b>за тестами</div></div>'}
  function invite(){return me?'':'<div class="call mint"><div><h2>Збережи свої результати</h2><p>Зараз вони лише в цьому браузері. З безкоштовним акаунтом вони будуть на всіх твоїх пристроях.</p></div><div class="row"><a class="btn big k" href="#login-new">Створити акаунт</a><a class="btn big" href="#login" style="background:none;color:inherit;border-color:currentColor">Увійти</a></div></div>'}
  // Без інтернету: сам сайт зберігає sw.js, тут докачуємо всі малюнки
  function offline(){return'<div class="call sky"><div><h2>Навчання без інтернету</h2><p id="ot">'+(window.caches&&location.protocol==='https:'?'Збережи сайт на цей пристрій, і він працюватиме навіть під час відключень світла. Потрібно близько 20 МБ.':'Збереження для роботи без інтернету доступне на сайті dimonchikk.github.io/pdr')+'</p></div>'+(window.caches&&location.protocol==='https:'?'<div class="row"><button class="btn big k" id="of">Зберегти на пристрій</button></div>':'')+'</div>'}
@@ -62,7 +64,7 @@ function PDRAccount(app){
  function chart(L){
   return'<h2>Останні іспити й білети</h2><p class="mute">Правильних відповідей із 20. Щоб скласти, треба щонайменше 18.</p><div class="ch" role="group" aria-label="Стовпчики результатів, від давнішого до новішого">'+[0,10,20].map(function(v){return'<i style="bottom:'+v*5+'%"><span>'+v+'</span></i>'}).join('')+'<div class="bars">'+L.map(function(h,i){return'<button type="button" data-i="'+i+'" aria-label="'+e(name(h)+', '+when(h.t)+': '+h.ok+' з '+h.n+(h.n-h.ok<3?', складено':', не складено'))+'"><span style="height:'+Math.max(1,h.ok/h.n*100)+'%">'+(i===L.length-1?'<em>'+h.ok+'</em>':'')+'</span></button>'}).join('')+'</div><u><span>18</span></u></div><p class="tip" id="tip" aria-live="polite"></p>'}
  function stats(band){
-  var H=st.hist.slice().reverse(),r=sum(),L=st.hist.filter(function(h){return h.k==='exam'||h.k==='ticket'}).slice(-20),
+  var M=mine(),H=M.slice().reverse(),r=sum(),L=M.filter(function(h){return h.k==='exam'||h.k==='ticket'}).slice(-20),
    W=Object.keys(r.sec).filter(function(k){return app.top[k]&&r.sec[k][1]>=5&&r.sec[k][0]<r.sec[k][1]}).map(function(k){return[k,r.sec[k][0],r.sec[k][1],r.sec[k][0]/r.sec[k][1]]}).sort(function(a,b){return a[3]-b[3]}).slice(0,8),all=false;
   band('violet',me?'Кабінет: '+e(me.n):'Мій кабінет','Твої результати, слабкі теми й історія тестів.');
   app.view.innerHTML=(me?'<div class="row"><span class="mute" id="sy" role="status"></span><a class="btn alt" href="#login">Акаунт і вихід</a></div>':invite())+(H.length?tiles():'<h2>Тут з’являться твої результати</h2><p>Пройди перший тест, і ми покажемо, що ти вже знаєш.</p><a class="btn big" href="#tests">До тестів</a>')+(L.length?chart(L):'')+

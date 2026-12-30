@@ -18,4 +18,11 @@ PDR.hard=function(Q,cat){
  return [].concat.apply([],PDR.pools(Q,cat)).map(function(i){var q=Q[i],best=0;q.o.forEach(function(o,k){if(k!==q.a)best=Math.max(best,close(o,q.o[q.a]))});
   var p=best*3+(q.o.length>3?0.6:0)+(q.o.length>4?0.4:0);if(q.o.filter(function(o){return/\d/.test(o)}).length>1)p+=0.8;if(/крім|не дозволя|заборон|помил|поруш|неправильн/i.test(q.q))p+=0.8;p+=Math.min(1,words(q.o.join(' ')).length/90);if((q.m||[]).length)p+=0.3;return[i,p]
  }).sort(function(a,b){return b[1]-a[1]||a[0]-b[0]}).slice(0,100).map(function(x){return x[0]})};
+// Сайт лише для категорії B: спільні розділи 1–39 і розділи 44–47. Питання й уроки інших категорій лишаються у файлах даних, але сайт їх не показує.
+PDR.only=function(s){var n=parseInt(s,10);return n<40||n>=PDR.cats.B[0]&&n<=PDR.cats.B[1]};
+if(typeof PDR_Q!=='undefined'){
+ PDR_Q=PDR_Q.filter(function(q){return PDR.only(q.s)});
+ Object.keys(PDR_TITLES).forEach(function(s){if(!PDR.only(s))delete PDR_TITLES[s]});
+ PDR_LESSONS=PDR_LESSONS.filter(function(l){return l.s.every(PDR.only)});
+}
 if(typeof module!=='undefined')module.exports=PDR;
